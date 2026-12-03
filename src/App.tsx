@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer } from 'react';
 import { Board } from './components/Board';
 import { NumberPad } from './components/NumberPad';
+import { Toolbar } from './components/Toolbar';
 import { findConflicts } from './logic/board';
 import { createGame, gameReducer } from './logic/game';
 import { generatePuzzle } from './logic/generator';
@@ -30,10 +31,24 @@ export default function App() {
   // Listen for key presses on the whole page.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (/^[1-9]$/.test(event.key)) {
-        dispatch({ type: 'enter', digit: Number(event.key) });
-      } else if (event.key === 'Backspace' || event.key === 'Delete' || event.key === '0') {
+      const key = event.key.toLowerCase();
+      // Ctrl on Windows/Linux, Cmd (metaKey) on Mac.
+      const modifier = event.ctrlKey || event.metaKey;
+
+      if (modifier && key === 'z') {
+        event.preventDefault(); // stop the browser's own undo
+        dispatch({ type: event.shiftKey ? 'redo' : 'undo' }); // Ctrl+Shift+Z = redo
+      } else if (modifier && key === 'y') {
+        event.preventDefault();
+        dispatch({ type: 'redo' });
+      } else if (modifier || event.altKey) {
+        return; // leave other shortcuts (Ctrl+R, Ctrl+C...) to the browser
+      } else if (/^[1-9]$/.test(key)) {
+        dispatch({ type: 'enter', digit: Number(key) });
+      } else if (key === 'backspace' || key === 'delete' || key === '0') {
         dispatch({ type: 'erase' });
+      } else if (key === 'n') {
+        dispatch({ type: 'toggleNoteMode' });
       } else if (event.key in ARROW_STEPS) {
         event.preventDefault(); // stop the arrow keys from scrolling the page
         const [rowStep, colStep] = ARROW_STEPS[event.key];
@@ -70,6 +85,7 @@ export default function App() {
 
       <Board
         grid={state.grid}
+        notes={state.notes}
         givens={state.puzzle.puzzle}
         selected={state.selected}
         conflicts={conflicts}
@@ -84,14 +100,28 @@ export default function App() {
           </button>
         </div>
       ) : (
-        <NumberPad
-          grid={state.grid}
-          onDigit={(digit) => dispatch({ type: 'enter', digit })}
-          onErase={() => dispatch({ type: 'erase' })}
-        />
+        <>
+          <Toolbar
+            canUndo={state.past.length > 0}
+            canRedo={state.future.length > 0}
+            noteMode={state.noteMode}
+            onUndo={() => dispatch({ type: 'undo' })}
+            onRedo={() => dispatch({ type: 'redo' })}
+            onToggleNotes={() => dispatch({ type: 'toggleNoteMode' })}
+          />
+          <NumberPad
+            grid={state.grid}
+            noteMode={state.noteMode}
+            onDigit={(digit) => dispatch({ type: 'enter', digit })}
+            onErase={() => dispatch({ type: 'erase' })}
+          />
+        </>
       )}
 
-      <p className="hint">Click a cell, then type 1–9. Arrow keys move, Backspace erases.</p>
+      <p className="hint">
+        Click a cell, then type 1–9. Arrows move, Backspace erases, N toggles notes, Ctrl+Z
+        undoes.
+      </p>
     </main>
   );
 }

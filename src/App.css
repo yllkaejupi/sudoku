@@ -135,6 +135,51 @@ h1 {
   outline-offset: -3px;
 }
 
+/* --- Pencil marks inside a cell: a small 3x3 grid --- */
+
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  font-size: clamp(0.5rem, 2vw, 0.75rem);
+  line-height: 1;
+  color: var(--muted);
+  align-items: center;
+  justify-items: center;
+}
+
+/* --- Toolbar (undo, redo, notes) --- */
+
+.toolbar {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.toolbar button {
+  flex: 1;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+
 /* --- Number pad --- */
 
 .number-pad {
@@ -169,6 +214,11 @@ h1 {
 .number-pad button:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+.number-pad.note-mode .digit {
+  color: var(--accent);
+  font-weight: 400;
 }
 
 .number-pad .erase {

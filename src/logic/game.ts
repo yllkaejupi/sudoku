@@ -1,14 +1,30 @@
-import { colOf, indexOf, isSolved, rowOf } from './board';
+import { colOf, indexOf, isSolved, PEERS, rowOf } from './board';
 import { EMPTY, type Grid, type Puzzle } from './types';
+
+/** Pencil marks: for each of the 81 cells, the digits noted in it (sorted). */
+export type Notes = number[][];
+
+/** One saved moment in the game, used for undo / redo. */
+interface Snapshot {
+  grid: Grid;
+  notes: Notes;
+}
 
 /** Everything the game needs to remember while you play. */
 export interface GameState {
   puzzle: Puzzle;
   /** What's on the board right now: the clues plus the player's digits. */
   grid: Grid;
+  notes: Notes;
   /** Index of the highlighted cell, or null if none is selected. */
   selected: number | null;
+  /** When true, typing a digit adds or removes a pencil mark instead. */
+  noteMode: boolean;
   won: boolean;
+  /** Earlier snapshots, oldest first. Undo takes the last one. */
+  past: Snapshot[];
+  /** Snapshots that were undone, next one first. Redo takes the first one. */
+  future: Snapshot[];
 }
 
 /**
@@ -23,10 +39,22 @@ export type GameAction =
   | { type: 'select'; index: number }
   | { type: 'move'; rowStep: number; colStep: number }
   | { type: 'enter'; digit: number }
-  | { type: 'erase' };
+  | { type: 'erase' }
+  | { type: 'toggleNoteMode' }
+  | { type: 'undo' }
+  | { type: 'redo' };
 
 export function createGame(puzzle: Puzzle): GameState {
-  return { puzzle, grid: [...puzzle.puzzle], selected: null, won: false };
+  return {
+    puzzle,
+    grid: [...puzzle.puzzle],
+    notes: Array.from({ length: 81 }, () => []),
+    selected: null,
+    noteMode: false,
+    won: false,
+    past: [],
+    future: [],
+  };
 }
 
 /** Clues from the original puzzle can't be changed. */
@@ -34,15 +62,56 @@ export function isGiven(state: GameState, index: number): boolean {
   return state.puzzle.puzzle[index] !== EMPTY;
 }
 
-/** Puts `value` in the selected cell, if that's allowed. */
-function setSelectedCell(state: GameState, value: number): GameState {
-  const { selected } = state;
-  if (selected === null || state.won || isGiven(state, selected)) return state;
+// --- Small helpers -------------------------------------------------------
 
-  const grid = [...state.grid]; // a NEW array, never change the old one
-  grid[selected] = value;
-  return { ...state, grid, won: isSolved(grid) };
+/** A copy of `items` with one position replaced. The original is untouched. */
+function replaceAt<T>(items: readonly T[], index: number, value: T): T[] {
+  const copy = [...items];
+  copy[index] = value;
+  return copy;
 }
+
+/** The selected cell's index, but only if the player is allowed to change it. */
+function editableCell(state: GameState): number | null {
+  const { selected } = state;
+  if (selected === null || state.won || isGiven(state, selected)) return null;
+  return selected;
+}
+
+/**
+ * After placing `digit` in cell `index`, that digit can no longer go in any
+ * cell of the same row, column or box, so remove it from their notes.
+ * Cells whose notes don't change keep the very same array (no copying).
+ */
+function removeNoteFromPeers(notes: Notes, index: number, digit: number): Notes {
+  const peers = PEERS[index];
+  return notes.map((cellNotes, i) =>
+    peers.includes(i) && cellNotes.includes(digit)
+      ? cellNotes.filter((d) => d !== digit)
+      : cellNotes,
+  );
+}
+
+/**
+ * Saves the move: the current grid and notes go onto `past`, and the new
+ * ones become current. A fresh move also clears `future`, because you can't
+ * redo something after going in a different direction.
+ *
+ * The snapshots are just references to arrays we never change, so keeping
+ * a long history costs very little memory.
+ */
+function commit(state: GameState, grid: Grid, notes: Notes): GameState {
+  return {
+    ...state,
+    grid,
+    notes,
+    won: isSolved(grid),
+    past: [...state.past, { grid: state.grid, notes: state.notes }],
+    future: [],
+  };
+}
+
+// --- The reducer ---------------------------------------------------------
 
 /**
  * The reducer: takes the current state and an action, and returns the next
@@ -55,7 +124,7 @@ function setSelectedCell(state: GameState, value: number): GameState {
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'newGame':
-      return createGame(action.puzzle);
+      return { ...createGame(action.puzzle), noteMode: state.noteMode };
 
     case 'select':
       return { ...state, selected: action.index };
@@ -68,13 +137,66 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return { ...state, selected: indexOf(row, col) };
     }
 
+    case 'toggleNoteMode':
+      return { ...state, noteMode: !state.noteMode };
+
     case 'enter': {
+      const index = editableCell(state);
+      if (index === null) return state;
+      const { digit } = action;
+
+      if (state.noteMode) {
+        if (state.grid[index] !== EMPTY) return state; // notes only go in empty cells
+        const cellNotes = state.notes[index];
+        const updated = cellNotes.includes(digit)
+          ? cellNotes.filter((d) => d !== digit)
+          : [...cellNotes, digit].sort((a, b) => a - b);
+        return commit(state, state.grid, replaceAt(state.notes, index, updated));
+      }
+
       // Typing the digit that's already there clears the cell.
-      const current = state.selected === null ? EMPTY : state.grid[state.selected];
-      return setSelectedCell(state, current === action.digit ? EMPTY : action.digit);
+      const value = state.grid[index] === digit ? EMPTY : digit;
+      const grid = replaceAt(state.grid, index, value);
+      let notes = replaceAt(state.notes, index, []); // a filled cell has no notes
+      if (value !== EMPTY) notes = removeNoteFromPeers(notes, index, value);
+      return commit(state, grid, notes);
     }
 
-    case 'erase':
-      return setSelectedCell(state, EMPTY);
+    case 'erase': {
+      const index = editableCell(state);
+      if (index === null) return state;
+      // First press removes the digit; if there's no digit, it clears the notes.
+      if (state.grid[index] !== EMPTY) {
+        return commit(state, replaceAt(state.grid, index, EMPTY), state.notes);
+      }
+      if (state.notes[index].length > 0) {
+        return commit(state, state.grid, replaceAt(state.notes, index, []));
+      }
+      return state; // nothing to erase, so don't add an empty step to the history
+    }
+
+    case 'undo': {
+      const previous = state.past.at(-1); // last item, or undefined if empty
+      if (previous === undefined || state.won) return state;
+      return {
+        ...state,
+        ...previous, // puts back that snapshot's grid and notes
+        won: false,
+        past: state.past.slice(0, -1),
+        future: [{ grid: state.grid, notes: state.notes }, ...state.future],
+      };
+    }
+
+    case 'redo': {
+      const [next, ...rest] = state.future;
+      if (next === undefined || state.won) return state;
+      return {
+        ...state,
+        ...next,
+        won: isSolved(next.grid),
+        past: [...state.past, { grid: state.grid, notes: state.notes }],
+        future: rest,
+      };
+    }
   }
 }
