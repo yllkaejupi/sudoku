@@ -16,3 +16,6 @@ export interface Puzzle {
   solution: Grid;
   difficulty: Difficulty;
 }
+
+/** Fastest solve time in seconds for each difficulty (missing = never solved). */
+export type BestTimes = Partial<Record<Difficulty, number>>;

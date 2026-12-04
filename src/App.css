@@ -67,6 +67,29 @@ h1 {
   color: white;
 }
 
+/* --- Timer and best time --- */
+
+.status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: -0.5rem;
+}
+
+.timer {
+  font-size: 1.25rem;
+  font-weight: 600;
+  /* tabular-nums gives every digit the same width, so the timer doesn't
+     wobble as the numbers change. */
+  font-variant-numeric: tabular-nums;
+}
+
+.best {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* --- The board --- */
 
 .board {
@@ -240,6 +263,10 @@ h1 {
 .win p {
   margin: 0;
   font-weight: 600;
+}
+
+.win .record {
+  color: #15803d;
 }
 
 .win button {

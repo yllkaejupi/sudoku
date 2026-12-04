@@ -1,69 +1,41 @@
-import { useEffect, useMemo, useReducer } from 'react';
+import { useMemo } from 'react';
 import { Board } from './components/Board';
 import { NumberPad } from './components/NumberPad';
 import { Toolbar } from './components/Toolbar';
+import { useGame } from './hooks/useGame';
+import { useKeyboardControls } from './hooks/useKeyboardControls';
 import { findConflicts } from './logic/board';
-import { createGame, gameReducer } from './logic/game';
 import { generatePuzzle } from './logic/generator';
+import { formatTime } from './logic/time';
 import type { Difficulty } from './logic/types';
 import './App.css';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
-// Which arrow key moves the selection which way: [row step, column step].
-const ARROW_STEPS: Record<string, [number, number]> = {
-  ArrowUp: [-1, 0],
-  ArrowDown: [1, 0],
-  ArrowLeft: [0, -1],
-  ArrowRight: [0, 1],
-};
-
 export default function App() {
-  // useReducer holds the game state. The third argument is a function that
-  // builds the first state, so a puzzle is generated once, not on every render.
-  const [state, dispatch] = useReducer(gameReducer, 'easy', (difficulty: Difficulty) =>
-    createGame(generatePuzzle(difficulty)),
-  );
+  const [state, dispatch] = useGame();
+  useKeyboardControls(dispatch);
 
-  // Recalculate clashes only when the grid actually changes.
+  // Recalculate clashes only when the grid actually changes, not every
+  // second when the clock ticks.
   const conflicts = useMemo(() => findConflicts(state.grid), [state.grid]);
 
-  // Listen for key presses on the whole page.
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      const key = event.key.toLowerCase();
-      // Ctrl on Windows/Linux, Cmd (metaKey) on Mac.
-      const modifier = event.ctrlKey || event.metaKey;
+  const { difficulty } = state.puzzle;
+  const best = state.bestTimes[difficulty];
 
-      if (modifier && key === 'z') {
-        event.preventDefault(); // stop the browser's own undo
-        dispatch({ type: event.shiftKey ? 'redo' : 'undo' }); // Ctrl+Shift+Z = redo
-      } else if (modifier && key === 'y') {
-        event.preventDefault();
-        dispatch({ type: 'redo' });
-      } else if (modifier || event.altKey) {
-        return; // leave other shortcuts (Ctrl+R, Ctrl+C...) to the browser
-      } else if (/^[1-9]$/.test(key)) {
-        dispatch({ type: 'enter', digit: Number(key) });
-      } else if (key === 'backspace' || key === 'delete' || key === '0') {
-        dispatch({ type: 'erase' });
-      } else if (key === 'n') {
-        dispatch({ type: 'toggleNoteMode' });
-      } else if (event.key in ARROW_STEPS) {
-        event.preventDefault(); // stop the arrow keys from scrolling the page
-        const [rowStep, colStep] = ARROW_STEPS[event.key];
-        dispatch({ type: 'move', rowStep, colStep });
-      }
+  function newGame(next: Difficulty) {
+    // Now that games are saved, a mis-click would throw away real progress.
+    // (We check the board itself, not the undo history, because the history
+    // isn't saved and is empty again after a reload.)
+    const hasProgress =
+      state.grid.some((value, i) => value !== state.puzzle.puzzle[i]) ||
+      state.notes.some((cellNotes) => cellNotes.length > 0);
+    const inProgress = hasProgress && !state.won;
+    if (inProgress && !window.confirm('Start a new game? Your current progress will be lost.')) {
+      return;
     }
-
-    window.addEventListener('keydown', handleKeyDown);
-    // The cleanup function: React calls it when the component goes away,
-    // so we never end up with two listeners at once.
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []); // [] = set up once. `dispatch` never changes, so nothing else is needed.
-
-  const newGame = (difficulty: Difficulty) =>
-    dispatch({ type: 'newGame', puzzle: generatePuzzle(difficulty) });
+    dispatch({ type: 'newGame', puzzle: generatePuzzle(next) });
+  }
 
   return (
     <main className="app">
@@ -74,7 +46,7 @@ export default function App() {
             <button
               key={d}
               type="button"
-              className={d === state.puzzle.difficulty ? 'active' : ''}
+              className={d === difficulty ? 'active' : ''}
               onClick={() => newGame(d)}
             >
               {d}
@@ -82,6 +54,13 @@ export default function App() {
           ))}
         </div>
       </header>
+
+      <div className="status">
+        <span className="timer" aria-label="Time">
+          {formatTime(state.elapsed)}
+        </span>
+        <span className="best">{best === undefined ? 'No best time yet' : `Best ${formatTime(best)}`}</span>
+      </div>
 
       <Board
         grid={state.grid}
@@ -94,8 +73,11 @@ export default function App() {
 
       {state.won ? (
         <div className="win">
-          <p>You solved it!</p>
-          <button type="button" onClick={() => newGame(state.puzzle.difficulty)}>
+          <p>
+            Solved in {formatTime(state.elapsed)}
+            {state.newRecord && <span className="record"> · New best time!</span>}
+          </p>
+          <button type="button" onClick={() => newGame(difficulty)}>
             New game
           </button>
         </div>
@@ -120,7 +102,7 @@ export default function App() {
 
       <p className="hint">
         Click a cell, then type 1–9. Arrows move, Backspace erases, N toggles notes, Ctrl+Z
-        undoes.
+        undoes. Your game is saved automatically.
       </p>
     </main>
   );

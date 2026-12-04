@@ -1,5 +1,5 @@
 import { colOf, indexOf, isSolved, PEERS, rowOf } from './board';
-import { EMPTY, type Grid, type Puzzle } from './types';
+import { EMPTY, type BestTimes, type Grid, type Puzzle } from './types';
 
 /** Pencil marks: for each of the 81 cells, the digits noted in it (sorted). */
 export type Notes = number[][];
@@ -21,6 +21,12 @@ export interface GameState {
   /** When true, typing a digit adds or removes a pencil mark instead. */
   noteMode: boolean;
   won: boolean;
+  /** Seconds spent on this puzzle so far. */
+  elapsed: number;
+  /** Fastest times, kept across games. */
+  bestTimes: BestTimes;
+  /** True if the game just won beat the previous best time. */
+  newRecord: boolean;
   /** Earlier snapshots, oldest first. Undo takes the last one. */
   past: Snapshot[];
   /** Snapshots that were undone, next one first. Redo takes the first one. */
@@ -42,9 +48,10 @@ export type GameAction =
   | { type: 'erase' }
   | { type: 'toggleNoteMode' }
   | { type: 'undo' }
-  | { type: 'redo' };
+  | { type: 'redo' }
+  | { type: 'tick' };
 
-export function createGame(puzzle: Puzzle): GameState {
+export function createGame(puzzle: Puzzle, bestTimes: BestTimes = {}): GameState {
   return {
     puzzle,
     grid: [...puzzle.puzzle],
@@ -52,6 +59,9 @@ export function createGame(puzzle: Puzzle): GameState {
     selected: null,
     noteMode: false,
     won: false,
+    elapsed: 0,
+    bestTimes,
+    newRecord: false,
     past: [],
     future: [],
   };
@@ -93,6 +103,23 @@ function removeNoteFromPeers(notes: Notes, index: number, digit: number): Notes 
 }
 
 /**
+ * If the grid has just been solved: mark the game as won and, if this was
+ * the fastest solve for this difficulty, store the new best time.
+ */
+function checkWin(state: GameState): GameState {
+  if (state.won || !isSolved(state.grid)) return state;
+  const { difficulty } = state.puzzle;
+  const best = state.bestTimes[difficulty];
+  const newRecord = best === undefined || state.elapsed < best;
+  return {
+    ...state,
+    won: true,
+    newRecord,
+    bestTimes: newRecord ? { ...state.bestTimes, [difficulty]: state.elapsed } : state.bestTimes,
+  };
+}
+
+/**
  * Saves the move: the current grid and notes go onto `past`, and the new
  * ones become current. A fresh move also clears `future`, because you can't
  * redo something after going in a different direction.
@@ -101,14 +128,13 @@ function removeNoteFromPeers(notes: Notes, index: number, digit: number): Notes 
  * a long history costs very little memory.
  */
 function commit(state: GameState, grid: Grid, notes: Notes): GameState {
-  return {
+  return checkWin({
     ...state,
     grid,
     notes,
-    won: isSolved(grid),
     past: [...state.past, { grid: state.grid, notes: state.notes }],
     future: [],
-  };
+  });
 }
 
 // --- The reducer ---------------------------------------------------------
@@ -124,7 +150,11 @@ function commit(state: GameState, grid: Grid, notes: Notes): GameState {
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'newGame':
-      return { ...createGame(action.puzzle), noteMode: state.noteMode };
+      // Keep the player's settings and records, reset everything else.
+      return {
+        ...createGame(action.puzzle, state.bestTimes),
+        noteMode: state.noteMode,
+      };
 
     case 'select':
       return { ...state, selected: action.index };
@@ -181,7 +211,6 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         ...previous, // puts back that snapshot's grid and notes
-        won: false,
         past: state.past.slice(0, -1),
         future: [{ grid: state.grid, notes: state.notes }, ...state.future],
       };
@@ -190,13 +219,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'redo': {
       const [next, ...rest] = state.future;
       if (next === undefined || state.won) return state;
-      return {
+      return checkWin({
         ...state,
         ...next,
-        won: isSolved(next.grid),
         past: [...state.past, { grid: state.grid, notes: state.notes }],
         future: rest,
-      };
+      });
     }
+
+    case 'tick':
+      // One second passed. The clock stops once the puzzle is solved.
+      return state.won ? state : { ...state, elapsed: state.elapsed + 1 };
   }
 }
