@@ -378,9 +378,13 @@ export const TECHNIQUE_NAMES = Object.fromEntries(
 
 // --- Using the techniques --------------------------------------------------
 
-/** The easiest step available, or null if none of our techniques apply. */
-export function findNextStep(grid: Grid, candidates: Candidates): Step | null {
+/**
+ * The easiest step available, or null if none of our techniques apply.
+ * `maxLevel` skips harder techniques (the generator uses this to save time).
+ */
+export function findNextStep(grid: Grid, candidates: Candidates, maxLevel = 3): Step | null {
   for (const technique of TECHNIQUES) {
+    if (technique.level > maxLevel) break; // the list is sorted by level
     const step = technique.find(grid, candidates);
     if (step !== null) return step;
   }
@@ -408,4 +412,44 @@ export function applyStep(
   }
 
   return { grid: nextGrid, candidates: next };
+}
+
+// --- Rating a puzzle -------------------------------------------------------
+
+export interface Rating {
+  /** True if our techniques can solve the whole puzzle without guessing. */
+  solved: boolean;
+  /** The hardest technique level used: 1 easy, 2 medium, 3 hard (0 if none). */
+  level: number;
+  /** Every technique used, in the order first needed. */
+  techniques: TechniqueId[];
+}
+
+const LEVEL_OF = Object.fromEntries(TECHNIQUES.map((t) => [t.id, t.level])) as Record<
+  TechniqueId,
+  number
+>;
+
+/**
+ * Solves the puzzle the way a person would, always using the easiest
+ * technique available, and reports what that took. With `maxLevel`, only
+ * techniques up to that level are tried.
+ *
+ * Because every technique is pure logic, a puzzle these techniques solve
+ * completely is guaranteed to have exactly one solution.
+ */
+export function ratePuzzle(puzzle: Grid, maxLevel = 3): Rating {
+  let current = { grid: puzzle, candidates: computeCandidates(puzzle) };
+  const used = new Set<TechniqueId>();
+  let level = 0;
+
+  for (;;) {
+    const step = findNextStep(current.grid, current.candidates, maxLevel);
+    if (step === null) break;
+    used.add(step.technique);
+    level = Math.max(level, LEVEL_OF[step.technique]);
+    current = applyStep(current.grid, current.candidates, step);
+  }
+
+  return { solved: !current.grid.includes(EMPTY), level, techniques: [...used] };
 }

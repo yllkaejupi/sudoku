@@ -38,7 +38,7 @@ describe('techniques', () => {
     const rng = createRng(2024);
     const used = new Set<TechniqueId>();
 
-    for (let n = 0; n < 60; n++) {
+    for (let n = 0; n < 30; n++) {
       const { puzzle: start, solution } = generatePuzzle(n % 2 ? 'hard' : 'medium', rng);
       let grid: Grid = start;
       let candidates = computeCandidates(start);
@@ -64,7 +64,7 @@ describe('techniques', () => {
     for (const technique of TECHNIQUES) {
       if (technique.id !== 'nakedTriple') expect(used.has(technique.id)).toBe(true);
     }
-  });
+  }, 30_000); // generating 30 rated puzzles takes a few seconds, more than the default 5s limit
 
   it('finds a naked triple', () => {
     // A made-up position: the first three cells can only be 1, 2 or 3

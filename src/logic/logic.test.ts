@@ -8,9 +8,10 @@ import {
   parseGrid,
   PEERS,
 } from './board';
-import { generatePuzzle, TARGET_CLUES } from './generator';
+import { DIFFICULTY_LEVEL, generatePuzzle } from './generator';
 import { createRng } from './random';
 import { countSolutions, solve } from './solver';
+import { ratePuzzle } from './techniques';
 import { EMPTY } from './types';
 
 // The example puzzle from Wikipedia's Sudoku article, and its solution.
@@ -87,10 +88,21 @@ describe('generator', () => {
     }
   });
 
-  it('gets close to the target number of clues', () => {
+  it('makes puzzles that need exactly the techniques of their difficulty', () => {
+    const rng = createRng(7);
+    for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+      for (let n = 0; n < 5; n++) {
+        const rating = ratePuzzle(generatePuzzle(difficulty, rng).puzzle);
+        expect(rating.solved).toBe(true); // solvable by logic, no guessing
+        expect(rating.level).toBe(DIFFICULTY_LEVEL[difficulty]);
+      }
+    }
+  }, 30_000); // extra time: this generates 15 rated puzzles
+
+  it('keeps easy puzzles relaxed', () => {
     const { puzzle } = generatePuzzle('easy', createRng(7));
     const clues = puzzle.filter((v) => v !== EMPTY).length;
-    expect(clues).toBe(TARGET_CLUES.easy);
+    expect(clues >= 36).toBe(true);
   });
 
   it('is repeatable with the same seed', () => {
