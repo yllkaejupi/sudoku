@@ -14,8 +14,16 @@ interface CellProps {
   /** Holds the same digit as the selected cell. */
   sameDigit: boolean;
   conflict: boolean;
+  /** This cell's part in the current hint, if any. */
+  hintRole: HintRole;
   onSelect: (index: number) => void;
 }
+
+/**
+ * target = the cell the hint fills in, cause = the cells the reasoning uses,
+ * area = the row/column/box it happens in, mistake = a wrong digit.
+ */
+export type HintRole = 'target' | 'cause' | 'area' | 'mistake' | null;
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -28,6 +36,7 @@ export function Cell({
   related,
   sameDigit,
   conflict,
+  hintRole,
   onSelect,
 }: CellProps) {
   // Build the class list from the true conditions, e.g. "cell given selected".
@@ -38,6 +47,7 @@ export function Cell({
     related && 'related',
     sameDigit && 'same-digit',
     conflict && 'conflict',
+    hintRole && `hint-${hintRole}`, // e.g. "hint-target"
   ]
     .filter(Boolean)
     .join(' ');

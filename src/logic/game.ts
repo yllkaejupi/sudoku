@@ -1,4 +1,5 @@
 import { colOf, indexOf, isSolved, PEERS, rowOf } from './board';
+import { findHint, hintPlacement, type Hint } from './hint';
 import { EMPTY, type BestTimes, type Grid, type Puzzle } from './types';
 
 /** Pencil marks: for each of the 81 cells, the digits noted in it (sorted). */
@@ -27,6 +28,10 @@ export interface GameState {
   bestTimes: BestTimes;
   /** True if the game just won beat the previous best time. */
   newRecord: boolean;
+  /** The hint on screen right now, or null. */
+  hint: Hint | null;
+  /** How many hints were used in this game. */
+  hintsUsed: number;
   /** Earlier snapshots, oldest first. Undo takes the last one. */
   past: Snapshot[];
   /** Snapshots that were undone, next one first. Redo takes the first one. */
@@ -49,7 +54,11 @@ export type GameAction =
   | { type: 'toggleNoteMode' }
   | { type: 'undo' }
   | { type: 'redo' }
-  | { type: 'tick' };
+  | { type: 'tick' }
+  | { type: 'hint' }
+  | { type: 'applyHint' }
+  | { type: 'clearMistakes' }
+  | { type: 'closeHint' };
 
 export function createGame(puzzle: Puzzle, bestTimes: BestTimes = {}): GameState {
   return {
@@ -62,6 +71,8 @@ export function createGame(puzzle: Puzzle, bestTimes: BestTimes = {}): GameState
     elapsed: 0,
     bestTimes,
     newRecord: false,
+    hint: null,
+    hintsUsed: 0,
     past: [],
     future: [],
   };
@@ -105,12 +116,13 @@ function removeNoteFromPeers(notes: Notes, index: number, digit: number): Notes 
 /**
  * If the grid has just been solved: mark the game as won and, if this was
  * the fastest solve for this difficulty, store the new best time.
+ * Only games solved without hints can set a record.
  */
 function checkWin(state: GameState): GameState {
   if (state.won || !isSolved(state.grid)) return state;
   const { difficulty } = state.puzzle;
   const best = state.bestTimes[difficulty];
-  const newRecord = best === undefined || state.elapsed < best;
+  const newRecord = state.hintsUsed === 0 && (best === undefined || state.elapsed < best);
   return {
     ...state,
     won: true,
@@ -132,9 +144,18 @@ function commit(state: GameState, grid: Grid, notes: Notes): GameState {
     ...state,
     grid,
     notes,
+    hint: null, // any change to the board makes the old hint out of date
     past: [...state.past, { grid: state.grid, notes: state.notes }],
     future: [],
   });
+}
+
+/** Puts a real digit (or EMPTY) in a cell and tidies up the notes around it. */
+function placeDigit(state: GameState, index: number, value: number): GameState {
+  const grid = replaceAt(state.grid, index, value);
+  let notes = replaceAt(state.notes, index, []); // a filled cell has no notes
+  if (value !== EMPTY) notes = removeNoteFromPeers(notes, index, value);
+  return commit(state, grid, notes);
 }
 
 // --- The reducer ---------------------------------------------------------
@@ -185,11 +206,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
 
       // Typing the digit that's already there clears the cell.
-      const value = state.grid[index] === digit ? EMPTY : digit;
-      const grid = replaceAt(state.grid, index, value);
-      let notes = replaceAt(state.notes, index, []); // a filled cell has no notes
-      if (value !== EMPTY) notes = removeNoteFromPeers(notes, index, value);
-      return commit(state, grid, notes);
+      return placeDigit(state, index, state.grid[index] === digit ? EMPTY : digit);
     }
 
     case 'erase': {
@@ -211,6 +228,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         ...previous, // puts back that snapshot's grid and notes
+        hint: null,
         past: state.past.slice(0, -1),
         future: [{ grid: state.grid, notes: state.notes }, ...state.future],
       };
@@ -222,6 +240,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return checkWin({
         ...state,
         ...next,
+        hint: null,
         past: [...state.past, { grid: state.grid, notes: state.notes }],
         future: rest,
       });
@@ -230,5 +249,35 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'tick':
       // One second passed. The clock stops once the puzzle is solved.
       return state.won ? state : { ...state, elapsed: state.elapsed + 1 };
+
+    case 'hint': {
+      // Finding a hint is pure too (same board, same hint), so it can live here.
+      if (state.won || state.hint !== null) return state; // already showing one
+      const hint = findHint(state.grid, state.puzzle.solution);
+      if (hint === null) return state;
+      const target = hintPlacement(hint);
+      return {
+        ...state,
+        hint,
+        hintsUsed: state.hintsUsed + 1,
+        selected: target?.index ?? state.selected, // jump to the hinted cell
+      };
+    }
+
+    case 'applyHint': {
+      const target = state.hint === null ? null : hintPlacement(state.hint);
+      if (target === null || state.won) return state;
+      return placeDigit(state, target.index, target.digit);
+    }
+
+    case 'clearMistakes': {
+      if (state.hint?.kind !== 'mistakes') return state;
+      let grid = state.grid;
+      for (const index of state.hint.cells) grid = replaceAt(grid, index, EMPTY);
+      return commit(state, grid, state.notes);
+    }
+
+    case 'closeHint':
+      return { ...state, hint: null };
   }
 }

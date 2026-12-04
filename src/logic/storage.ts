@@ -28,6 +28,8 @@ export interface SavedGame {
   notes: string[];
   elapsed: number;
   noteMode: boolean;
+  /** Added later. Older saves don't have it, so it's optional ("?"). */
+  hintsUsed?: number;
 }
 
 export function toSavedGame(state: GameState): SavedGame {
@@ -40,6 +42,7 @@ export function toSavedGame(state: GameState): SavedGame {
     notes: state.notes.map((cellNotes) => cellNotes.join('')),
     elapsed: state.elapsed,
     noteMode: state.noteMode,
+    hintsUsed: state.hintsUsed,
   };
 }
 
@@ -94,6 +97,9 @@ export function fromSavedGame(data: unknown, bestTimes: BestTimes = {}): GameSta
     notes: notesData.map((n) => [...n].map(Number)),
     elapsed: Math.floor(data.elapsed),
     noteMode: data.noteMode === true,
+    // A save from before hints existed has no hintsUsed: treat it as 0.
+    hintsUsed:
+      typeof data.hintsUsed === 'number' && data.hintsUsed >= 0 ? Math.floor(data.hintsUsed) : 0,
     won: isSolved(grid),
   };
 }

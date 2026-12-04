@@ -31,6 +31,10 @@ export function useKeyboardControls(dispatch: (action: GameAction) => void) {
         dispatch({ type: 'erase' });
       } else if (key === 'n') {
         dispatch({ type: 'toggleNoteMode' });
+      } else if (key === 'h') {
+        dispatch({ type: 'hint' });
+      } else if (key === 'escape') {
+        dispatch({ type: 'closeHint' });
       } else if (event.key in ARROW_STEPS) {
         event.preventDefault(); // stop the arrow keys from scrolling the page
         const [rowStep, colStep] = ARROW_STEPS[event.key];

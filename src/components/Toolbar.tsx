@@ -5,6 +5,7 @@ interface ToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onToggleNotes: () => void;
+  onHint: () => void;
 }
 
 export function Toolbar({
@@ -14,6 +15,7 @@ export function Toolbar({
   onUndo,
   onRedo,
   onToggleNotes,
+  onHint,
 }: ToolbarProps) {
   return (
     <div className="toolbar">
@@ -32,6 +34,9 @@ export function Toolbar({
         title="Notes (N)"
       >
         ✎ Notes {noteMode ? 'on' : 'off'}
+      </button>
+      <button type="button" onClick={onHint} title="Hint (H)">
+        💡 Hint
       </button>
     </div>
   );
