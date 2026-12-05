@@ -97,7 +97,7 @@ export interface Step {
 interface Technique {
   id: TechniqueId;
   name: string;
-  /** 1 = easy, 2 = medium, 3 = hard. Used for the difficulty rating later. */
+  /** 1 = easy, 2 = medium, 3 = hard. */
   level: 1 | 2 | 3;
   find: (grid: Grid, candidates: Candidates) => Step | null;
 }

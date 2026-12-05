@@ -17,8 +17,8 @@ const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 export default function App() {
   const [state, dispatch] = useGame();
   useKeyboardControls(dispatch);
-  // Which difficulty is being generated right now, or null. This lives in
-  // useState, not the reducer: it's about the screen, not the game itself.
+  // The difficulty being generated right now, or null. It's screen state,
+  // not game state, so it lives outside the reducer.
   const [generating, setGenerating] = useState<Difficulty | null>(null);
 
   // Recalculate clashes only when the grid actually changes, not every
@@ -28,14 +28,12 @@ export default function App() {
 
   const { difficulty } = state.puzzle;
   const best = state.bestTimes[difficulty];
+  const togglePause = () => dispatch({ type: 'togglePause' });
 
-  // "async" lets us use "await" inside: the function pauses at the await
-  // until the puzzle arrives, and the page keeps running in the meantime.
   async function newGame(next: Difficulty) {
     if (generating !== null) return; // one at a time
-    // Now that games are saved, a mis-click would throw away real progress.
-    // (We check the board itself, not the undo history, because the history
-    // isn't saved and is empty again after a reload.)
+    // Confirm before throwing away progress. This checks the board, not the
+    // undo history, because the history isn't saved and is empty after a reload.
     const hasProgress =
       state.grid.some((value, i) => value !== state.puzzle.puzzle[i]) ||
       state.notes.some((cellNotes) => cellNotes.length > 0);
@@ -69,9 +67,16 @@ export default function App() {
       </header>
 
       <div className="status">
-        <span className="timer" aria-label="Time">
-          {formatTime(state.elapsed)}
-        </span>
+        <div className="clock">
+          <span className="timer" aria-label="Time">
+            {formatTime(state.elapsed)}
+          </span>
+          {!state.won && (
+            <button type="button" className="pause-button" onClick={togglePause} title="Pause (P)">
+              {state.paused ? '▶ Resume' : '⏸ Pause'}
+            </button>
+          )}
+        </div>
         <span className="best">
           {generating !== null
             ? `Generating a new ${generating} puzzle…`
@@ -81,15 +86,30 @@ export default function App() {
         </span>
       </div>
 
-      <Board
-        grid={state.grid}
-        notes={state.notes}
-        givens={state.puzzle.puzzle}
-        selected={state.selected}
-        conflicts={conflicts}
-        hint={hintHighlights}
-        onSelect={(index) => dispatch({ type: 'select', index })}
-      />
+      <div className="board-area">
+        {/* inert: while paused, the hidden board can't be clicked, focused or read. */}
+        <div inert={state.paused}>
+          <Board
+            grid={state.grid}
+            notes={state.notes}
+            givens={state.puzzle.puzzle}
+            selected={state.selected}
+            conflicts={conflicts}
+            hint={hintHighlights}
+            onSelect={(index) => dispatch({ type: 'select', index })}
+          />
+        </div>
+        {state.paused && (
+          // Covers the board, so pausing can't be used to study the puzzle
+          // while the clock is stopped.
+          <div className="pause-cover">
+            <p>Paused</p>
+            <button type="button" onClick={togglePause}>
+              Resume
+            </button>
+          </div>
+        )}
+      </div>
 
       {state.won ? (
         <div className="win">
@@ -104,7 +124,7 @@ export default function App() {
           </button>
         </div>
       ) : (
-        <>
+        <div className="controls" inert={state.paused}>
           {state.hint !== null && (
             <HintPanel
               hint={state.hint}
@@ -128,12 +148,12 @@ export default function App() {
             onDigit={(digit) => dispatch({ type: 'enter', digit })}
             onErase={() => dispatch({ type: 'erase' })}
           />
-        </>
+        </div>
       )}
 
       <p className="help">
         Click a cell, then type 1–9. Arrows move, Backspace erases, N toggles notes, H shows a
-        hint, Ctrl+Z undoes. Your game is saved automatically.
+        hint, P pauses, Ctrl+Z undoes. Your game is saved automatically.
       </p>
     </main>
   );

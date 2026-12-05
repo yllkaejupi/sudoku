@@ -1,9 +1,6 @@
 /**
- * This file runs in a Web Worker: a separate background thread with no
- * access to the page. Its only job is to make puzzles, so the page stays
- * responsive while a hard puzzle takes a moment to generate.
- *
- * Workers talk to the page by sending messages back and forth.
+ * Runs in a Web Worker, so generating a hard puzzle never blocks the page.
+ * Receives { id, difficulty } and replies with { id, puzzle }.
  */
 import { generatePuzzle } from '../logic/generator';
 import type { Difficulty } from '../logic/types';

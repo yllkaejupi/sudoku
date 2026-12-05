@@ -51,13 +51,12 @@ export function HintPanel({ hint, onApply, onClearMistakes, onClose }: HintPanel
     );
   }
 
-  // kind === 'steps'. TypeScript knows this because the other two kinds
-  // returned above, so `hint.steps` is available here.
+  // Only the 'steps' kind is left at this point.
   const earlier = hint.steps.slice(0, -1);
   const last = hint.steps[hint.steps.length - 1];
 
   return (
-    // aria-live: screen readers read the hint out when it appears.
+    // aria-live: announce the hint to screen readers when it appears.
     <section className="hint-panel" aria-live="polite">
       <h2>{TECHNIQUE_NAMES[last.technique]}</h2>
       {earlier.length > 0 && (

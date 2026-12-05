@@ -32,19 +32,15 @@ export interface GameState {
   hint: Hint | null;
   /** How many hints were used in this game. */
   hintsUsed: number;
+  /** While paused, the clock stops and the board is hidden. */
+  paused: boolean;
   /** Earlier snapshots, oldest first. Undo takes the last one. */
   past: Snapshot[];
   /** Snapshots that were undone, next one first. Redo takes the first one. */
   future: Snapshot[];
 }
 
-/**
- * Every way the game state can change. Each action is an object with a
- * `type`, plus any extra data that type needs. Because `type` is different
- * for each one, TypeScript knows that inside `case 'enter'` the action has
- * a `digit`, but inside `case 'erase'` it doesn't. This is called a
- * "discriminated union".
- */
+/** Every way the game state can change, with the data each action needs. */
 export type GameAction =
   | { type: 'newGame'; puzzle: Puzzle }
   | { type: 'select'; index: number }
@@ -58,7 +54,8 @@ export type GameAction =
   | { type: 'hint' }
   | { type: 'applyHint' }
   | { type: 'clearMistakes' }
-  | { type: 'closeHint' };
+  | { type: 'closeHint' }
+  | { type: 'togglePause' };
 
 export function createGame(puzzle: Puzzle, bestTimes: BestTimes = {}): GameState {
   return {
@@ -73,6 +70,7 @@ export function createGame(puzzle: Puzzle, bestTimes: BestTimes = {}): GameState
     newRecord: false,
     hint: null,
     hintsUsed: 0,
+    paused: false,
     past: [],
     future: [],
   };
@@ -161,14 +159,18 @@ function placeDigit(state: GameState, index: number, value: number): GameState {
 // --- The reducer ---------------------------------------------------------
 
 /**
- * The reducer: takes the current state and an action, and returns the next
- * state. It never changes `state` itself, it always builds a new object.
- * That's how React notices something changed and redraws the screen.
+ * Returns the next state for an action. It never changes `state` in place.
  *
- * It must also be "pure": same input, same output, no randomness. That's
- * why `newGame` receives a finished puzzle instead of generating one here.
+ * It must stay pure (same input, same output, no randomness), which is why
+ * `newGame` receives a finished puzzle instead of generating one here.
  */
 export function gameReducer(state: GameState, action: GameAction): GameState {
+  // While paused, the only things you can do are resume or start a new game.
+  // Checking once here is simpler than adding a check to every case below.
+  if (state.paused && action.type !== 'togglePause' && action.type !== 'newGame') {
+    return state;
+  }
+
   switch (action.type) {
     case 'newGame':
       // Keep the player's settings and records, reset everything else.
@@ -279,5 +281,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'closeHint':
       return { ...state, hint: null };
+
+    case 'togglePause':
+      if (state.won) return state; // nothing to pause once it's solved
+      return { ...state, paused: !state.paused };
   }
 }

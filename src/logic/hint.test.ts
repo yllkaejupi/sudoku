@@ -30,9 +30,8 @@ function run(state: GameState, ...actions: GameAction[]): GameState {
 
 describe('techniques', () => {
   /**
-   * The most important test: run the human-style solver on many generated
-   * puzzles and check that it NEVER places a wrong digit or rules out the
-   * right one. If any technique had a bug, this would catch it.
+   * Runs the human-style solver on many generated puzzles and checks that it
+   * never places a wrong digit or rules out the right one.
    */
   it('only ever makes correct moves, and uses the techniques', () => {
     const rng = createRng(2024);
@@ -64,7 +63,7 @@ describe('techniques', () => {
     for (const technique of TECHNIQUES) {
       if (technique.id !== 'nakedTriple') expect(used.has(technique.id)).toBe(true);
     }
-  }, 30_000); // generating 30 rated puzzles takes a few seconds, more than the default 5s limit
+  }, 30_000); // generating 30 rated puzzles can exceed the default 5s timeout
 
   it('finds a naked triple', () => {
     // A made-up position: the first three cells can only be 1, 2 or 3
@@ -156,7 +155,7 @@ describe('hints', () => {
     expect(fromSavedGame(saved)!.hintsUsed).toBe(1);
 
     const oldSave: Record<string, unknown> = { ...saved };
-    delete oldSave.hintsUsed; // what a save from step 4 looks like
+    delete oldSave.hintsUsed; // saves from before hints existed
     expect(fromSavedGame(oldSave)!.hintsUsed).toBe(0);
   });
 });

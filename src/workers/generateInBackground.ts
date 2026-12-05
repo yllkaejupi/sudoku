@@ -46,11 +46,7 @@ function getWorker(): Worker | null {
   }
 }
 
-/**
- * Makes a puzzle in the background and returns a Promise: a value that
- * arrives later. `await generateInBackground('hard')` waits for it without
- * freezing the page.
- */
+/** Makes a puzzle in the worker. The Promise resolves when it's ready. */
 export function generateInBackground(difficulty: Difficulty): Promise<Puzzle> {
   const w = getWorker();
   if (w === null) return Promise.resolve(generatePuzzle(difficulty));

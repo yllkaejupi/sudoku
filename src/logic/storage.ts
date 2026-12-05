@@ -28,8 +28,9 @@ export interface SavedGame {
   notes: string[];
   elapsed: number;
   noteMode: boolean;
-  /** Added later. Older saves don't have it, so it's optional ("?"). */
+  /** Not present in older saves. */
   hintsUsed?: number;
+  paused?: boolean;
 }
 
 export function toSavedGame(state: GameState): SavedGame {
@@ -43,14 +44,13 @@ export function toSavedGame(state: GameState): SavedGame {
     elapsed: state.elapsed,
     noteMode: state.noteMode,
     hintsUsed: state.hintsUsed,
+    paused: state.paused,
   };
 }
 
 // --- Reading data back safely ---------------------------------------------
-// Anything read from storage could be broken, old, or edited by hand, so we
-// treat it as `unknown` and check every field before trusting it.
-// (`unknown` is the safe version of `any`: TypeScript won't let you use it
-// until you've checked what it is.)
+// Anything read from storage could be broken, old, or edited by hand, so it's
+// treated as `unknown` and every field is checked before it's trusted.
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -85,8 +85,7 @@ export function fromSavedGame(data: unknown, bestTimes: BestTimes = {}): GameSta
 
   if (!Array.isArray(data.notes) || data.notes.length !== 81) return null;
   const notesData: unknown[] = data.notes;
-  // A "type predicate" (n is string): after this check passes, TypeScript
-  // knows notesData is a string[].
+  // Every cell's notes must be a string of digits 1-9 (possibly empty).
   if (!notesData.every((n): n is string => typeof n === 'string' && /^[1-9]*$/.test(n))) {
     return null;
   }
@@ -101,6 +100,9 @@ export function fromSavedGame(data: unknown, bestTimes: BestTimes = {}): GameSta
     hintsUsed:
       typeof data.hintsUsed === 'number' && data.hintsUsed >= 0 ? Math.floor(data.hintsUsed) : 0,
     won: isSolved(grid),
+    // A game that was paused stays paused after a reload, so the clock
+    // doesn't run while you're away. (Old saves: not paused.)
+    paused: data.paused === true && !isSolved(grid),
   };
 }
 

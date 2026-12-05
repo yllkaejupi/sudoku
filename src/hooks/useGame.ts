@@ -8,18 +8,11 @@ function initGame(): GameState {
   return loadGame() ?? createGame(generatePuzzle('easy'), loadBestTimes());
 }
 
-/**
- * A custom hook: a normal function whose name starts with "use", which can
- * call other hooks. It bundles the game state together with the two things
- * that connect it to the outside world (the clock and localStorage), so
- * App.tsx doesn't have to know how either works.
- */
+/** Game state, plus the clock and saving to localStorage. */
 export function useGame() {
   const [state, dispatch] = useReducer(gameReducer, undefined, initGame);
 
-  // The clock. Effects are for syncing with things outside React; here, the
-  // browser's timer. A new interval starts whenever `state.won` changes, and
-  // the cleanup function stops the old one.
+  // The clock. Restarts whenever `won` changes; the cleanup stops the old interval.
   useEffect(() => {
     if (state.won) return; // no clock once solved
     const id = setInterval(() => {
@@ -29,13 +22,11 @@ export function useGame() {
     return () => clearInterval(id);
   }, [state.won]);
 
-  // Save after every change. The reducer creates a new state object on every
-  // change, so [state] means "run this whenever anything changed".
+  // Save after every change (every change produces a new state object).
   useEffect(() => {
     saveGame(state);
   }, [state]);
 
-  // "as const" makes this a fixed pair [state, dispatch] instead of a loose
-  // array, so destructuring it gives each item its proper type.
+  // `as const` keeps each item's type when the pair is destructured.
   return [state, dispatch] as const;
 }

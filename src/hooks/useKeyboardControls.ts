@@ -35,6 +35,8 @@ export function useKeyboardControls(dispatch: (action: GameAction) => void) {
         dispatch({ type: 'hint' });
       } else if (key === 'escape') {
         dispatch({ type: 'closeHint' });
+      } else if (key === 'p') {
+        dispatch({ type: 'togglePause' });
       } else if (event.key in ARROW_STEPS) {
         event.preventDefault(); // stop the arrow keys from scrolling the page
         const [rowStep, colStep] = ARROW_STEPS[event.key];
@@ -43,8 +45,7 @@ export function useKeyboardControls(dispatch: (action: GameAction) => void) {
     }
 
     window.addEventListener('keydown', handleKeyDown);
-    // The cleanup function: React calls it when the component goes away,
-    // so we never end up with two listeners at once.
+    // Remove the listener on unmount, so there's never more than one.
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [dispatch]); // dispatch from useReducer never changes, so this runs once.
 }

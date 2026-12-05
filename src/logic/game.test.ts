@@ -134,3 +134,35 @@ describe('undo and redo', () => {
     expect(state.past).toEqual([]);
   });
 });
+
+describe('pause', () => {
+  const pause: GameAction = { type: 'togglePause' };
+
+  it('stops the clock and blocks moves until resumed', () => {
+    let state = run(createGame(puzzle), { type: 'select', index: A }, pause);
+    expect(state.paused).toBe(true);
+
+    state = run(state, { type: 'tick' }, { type: 'enter', digit: 4 }, { type: 'hint' });
+    expect(state.elapsed).toBe(0);
+    expect(state.grid[A]).toBe(0);
+    expect(state.hint).toBeNull();
+
+    state = run(state, pause, { type: 'tick' }, { type: 'enter', digit: 4 });
+    expect(state.paused).toBe(false);
+    expect(state.elapsed).toBe(1);
+    expect(state.grid[A]).toBe(4);
+  });
+
+  it('a new game starts unpaused', () => {
+    const state = run(createGame(puzzle), pause, { type: 'newGame', puzzle });
+    expect(state.paused).toBe(false);
+  });
+
+  it('cannot pause a solved game', () => {
+    let state = createGame(puzzle);
+    puzzle.solution.forEach((digit, i) => {
+      if (puzzle.puzzle[i] === 0) state = play(state, i, digit);
+    });
+    expect(run(state, pause).paused).toBe(false);
+  });
+});

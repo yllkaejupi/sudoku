@@ -3,9 +3,8 @@ export type Rng = () => number;
 
 /**
  * A seeded random number generator (the "mulberry32" algorithm).
- * The same seed always produces the same sequence of numbers. That lets us:
- *  - write tests that get the same puzzle every run
- *  - later, make a "daily puzzle" that's identical for everyone (seed = date)
+ * The same seed always produces the same sequence, so tests get the same
+ * puzzles on every run.
  */
 export function createRng(seed: number): Rng {
   let state = seed >>> 0; // force to an unsigned 32-bit integer

@@ -62,6 +62,16 @@ describe('saving and loading', () => {
     expect(fromSavedGame({ ...good, grid: tampered })).toBeNull();
   });
 
+  it('remembers a paused game, and loads older saves as not paused', () => {
+    const paused = run(createGame(puzzle), { type: 'togglePause' });
+    const saved = toSavedGame(paused);
+    expect(fromSavedGame(saved)!.paused).toBe(true);
+
+    const oldSave: Record<string, unknown> = { ...saved };
+    delete oldSave.paused;
+    expect(fromSavedGame(oldSave)!.paused).toBe(false);
+  });
+
   it('keeps only valid best times', () => {
     expect(readBestTimes({ easy: 120, medium: 'fast', hard: -1 })).toEqual({ easy: 120 });
     expect(readBestTimes(null)).toEqual({});

@@ -8,10 +8,9 @@ interface BestCell {
 }
 
 /**
- * Picks the empty cell with the FEWEST possible digits.
- * Your old Java solver always went left-to-right. Choosing the most
- * constrained cell first (called "minimum remaining values") means far fewer
- * wrong guesses, which matters because the generator calls the solver ~60 times.
+ * Picks the empty cell with the fewest possible digits ("minimum remaining
+ * values"). Trying the most constrained cell first means far fewer wrong
+ * guesses than going left to right.
  * Returns null when there are no empty cells left.
  */
 function findBestCell(grid: Grid): BestCell | null {
@@ -53,9 +52,8 @@ export function solve(grid: Grid, rng?: Rng): Grid | null {
 }
 
 /**
- * Counts solutions, but stops as soon as it reaches `limit`.
- * The generator only needs to know "exactly one, or more than one?", so it
- * uses limit = 2 and doesn't waste time finding every possible solution.
+ * Counts solutions, but stops as soon as it reaches `limit`. To check for a
+ * unique solution, limit = 2 is enough: there's no need to find them all.
  */
 export function countSolutions(grid: Grid, limit = 2): number {
   if (findConflicts(grid).size > 0) return 0;

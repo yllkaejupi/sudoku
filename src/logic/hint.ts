@@ -7,12 +7,9 @@ import {
 } from './techniques';
 import { EMPTY, type Grid } from './types';
 
-/**
- * What the Hint button can tell you. Each kind has different data, so this
- * is a discriminated union again (like the game actions).
- */
+/** What the Hint button can show. */
 export type Hint =
-  /** Some of your digits are wrong. Hints from a wrong board would be wrong too. */
+  /** Some of the player's digits are wrong. Hints from a wrong board would be wrong too. */
   | { kind: 'mistakes'; cells: number[] }
   /** The reasoning to the next digit. The last step places it; any before it
    *  rule out candidates that make that last step possible. */

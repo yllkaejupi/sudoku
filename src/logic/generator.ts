@@ -5,7 +5,7 @@ import { ratePuzzle } from './techniques';
 import { EMPTY, type Difficulty, type Grid, type Puzzle } from './types';
 
 /**
- * Difficulty now means "the hardest technique you'll need":
+ * Each difficulty is defined by the hardest technique a puzzle needs:
  *  - easy:   level 1, singles only
  *  - medium: level 2, adds pointing and box/line reduction
  *  - hard:   level 3, adds pairs and triples
@@ -33,8 +33,7 @@ const MAX_ATTEMPTS = 50;
 /** A random, completely filled, valid grid. */
 export function generateSolvedGrid(rng: Rng = Math.random): Grid {
   const solution = solve(createEmptyGrid(), rng);
-  // An empty grid can always be filled, so this can't happen. TypeScript
-  // doesn't know that, though, so we check to get a plain Grid type.
+  // An empty grid can always be filled; this check only narrows the type.
   if (solution === null) throw new Error('Could not fill an empty grid');
   return solution;
 }

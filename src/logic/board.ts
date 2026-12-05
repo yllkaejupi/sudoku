@@ -69,7 +69,7 @@ export function findConflicts(grid: Grid): Set<number> {
 
 export const isFilled = (grid: Grid): boolean => grid.every((v) => v !== EMPTY);
 
-/** Solved = every cell filled AND no clashes. (The old version skipped the first part.) */
+/** Solved = every cell filled AND no clashes. */
 export const isSolved = (grid: Grid): boolean =>
   isFilled(grid) && findConflicts(grid).size === 0;
 

@@ -56,9 +56,8 @@ export function Cell({
   if (value === EMPTY && notes.length > 0) description += `, notes ${notes.join(' ')}`;
   const label = `Row ${rowOf(index) + 1}, column ${colOf(index) + 1}, ${description}`;
 
-  // What to show inside the cell: the digit, a 3x3 grid of notes, or nothing.
-  // Each note always sits in the same spot (1 top-left, 9 bottom-right), so
-  // your eye can find it quickly. Digits that aren't noted are left blank.
+  // The digit, a 3x3 grid of notes, or nothing. Each note keeps a fixed
+  // position (1 top-left, 9 bottom-right); digits not noted are left blank.
   let content: ReactNode = null;
   if (value !== EMPTY) {
     content = value;
@@ -72,9 +71,8 @@ export function Cell({
     );
   }
 
-  // A <button>, not a text input. You can't type "12" into a button, so the
-  // old input-filter bugs simply can't happen. Digits come from the keyboard
-  // handler in App or the number pad instead.
+  // A <button>, not a text input, so a cell can never hold invalid text.
+  // Digits come from the keyboard handler or the number pad.
   return (
     <button type="button" className={className} aria-label={label} onClick={() => onSelect(index)}>
       {content}
