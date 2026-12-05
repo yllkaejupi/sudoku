@@ -1,6 +1,10 @@
 # Sudoku
 
+[![Test and deploy](https://github.com/yllkaejupi/sudoku/actions/workflows/deploy.yml/badge.svg)](https://github.com/yllkaejupi/sudoku/actions/workflows/deploy.yml)
+
 A Sudoku game built with **React** and **TypeScript**.
+
+**[▶ Play it here](https://yllkaejupi.github.io/sudoku/)**
 
 Every puzzle has exactly one solution and can be solved by logic alone, without guessing. Difficulty depends on which solving techniques a puzzle needs, and the Hint button explains its reasoning step by step.
 
@@ -72,7 +76,7 @@ You'll need [Node.js](https://nodejs.org/) installed.
 
 ```bash
 npm install     # install the dependencies
-npm run dev     # start the game at http://localhost:5173
+npm run dev     # start the game at http://localhost:5173/sudoku/
 npm test        # run the tests
 npm run build   # build the finished site into the dist folder
 ```
@@ -113,6 +117,8 @@ The game logic is kept separate from the user interface, so it can be tested on 
 ## Testing
 
 The tests cover the rules, the solver, the generator, saving and loading, and every game action. The most important test solves many random puzzles with the human-style techniques and checks that they never place a wrong number.
+
+On every push, GitHub Actions runs the tests and builds the site. The new version is only published to GitHub Pages if everything passes.
 
 ## Background
 
